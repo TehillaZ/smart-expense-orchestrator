@@ -3,13 +3,18 @@ kind: Component
 metadata:
   name: order-pubsub
 spec:
-  type: pubsub.redis
+  type: pubsub.kafka
   version: v1
   metadata:
-    - name: redisHost
-      value: redis:6379
-    - name: enableTLS
-      value: "false"
+    - name: brokers
+      value: kafka:9092
+    # Each service reads every event in its own consumer group.
+    - name: consumerGroup
+      value: "{appID}"
+    - name: clientId
+      value: "{appID}"
+    - name: authType
+      value: "none"
 scopes:
   - intakeservice
   - approvalservice

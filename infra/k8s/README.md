@@ -31,6 +31,7 @@ kubectl apply -f infra/k8s/01-configmap.yaml
 kubectl apply -f infra/k8s/02-secret.yaml
 kubectl apply -f infra/k8s/03-dapr-components.yaml
 kubectl apply -f infra/k8s/10-redis.yaml
+kubectl apply -f infra/k8s/11-kafka.yaml
 kubectl apply -f infra/k8s/20-intakeservice.yaml
 kubectl apply -f infra/k8s/21-approvalservice.yaml
 kubectl apply -f infra/k8s/22-paymentservice.yaml
@@ -43,7 +44,7 @@ kubectl get pods -n approvalflow -w
 ```
 
 Each app pod should show `2/2` containers ready — your service plus its Dapr sidecar,
-injected automatically. `apigateway` and `redis` show `1/1` (no sidecar).
+injected automatically. `apigateway`, `redis` and `kafka` show `1/1` (no sidecar).
 
 ## Access it
 
