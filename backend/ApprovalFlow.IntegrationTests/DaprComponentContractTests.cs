@@ -23,12 +23,14 @@ public class DaprComponentContractTests
     }
 
     [Fact]
-    public void OrderPubSubComponent_UsesSharedRedisPubSubNameAndScopes()
+    public void OrderPubSubComponent_UsesSharedKafkaPubSubNameAndScopes()
     {
         var yaml = File.ReadAllText(Path.Combine(ComponentsDirectory, "order-pubsub.yaml"));
 
         Assert.Contains("name: order-pubsub", yaml, StringComparison.Ordinal);
-        Assert.Contains("type: pubsub.redis", yaml, StringComparison.Ordinal);
+        Assert.Contains("type: pubsub.kafka", yaml, StringComparison.Ordinal);
+        Assert.Contains("kafka:9092", yaml, StringComparison.Ordinal);
+        Assert.Contains("consumerGroup", yaml, StringComparison.Ordinal);
         Assert.Contains("intakeservice", yaml, StringComparison.Ordinal);
         Assert.Contains("approvalservice", yaml, StringComparison.Ordinal);
         Assert.Contains("paymentservice", yaml, StringComparison.Ordinal);

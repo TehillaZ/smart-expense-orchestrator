@@ -2,7 +2,8 @@
 # Applied directly to the cluster; the Dapr control plane (installed via `dapr init -k`)
 # watches for these and makes them available to any pod with dapr.io/enabled: "true".
 #
-# redisHost points at the in-cluster Service DNS name instead of the compose service name.
+# redisHost (state) and brokers (Kafka pub/sub) point at the in-cluster Service DNS names
+# instead of the compose service names.
 # The secret store stays secretstores.local.file, same as Docker Compose — the app queries
 # secrets by colon-path ("LlmProvider:ApiKey"), which Dapr's native secretstores.kubernetes
 # can't serve (it treats the whole query as a K8s object name). The backing JSON file comes
@@ -37,13 +38,17 @@ metadata:
   name: order-pubsub
   namespace: approvalflow
 spec:
-  type: pubsub.redis
+  type: pubsub.kafka
   version: v1
   metadata:
-    - name: redisHost
-      value: redis.approvalflow.svc.cluster.local:6379
-    - name: enableTLS
-      value: "false"
+    - name: brokers
+      value: kafka.approvalflow.svc.cluster.local:9092
+    - name: consumerGroup
+      value: "{appID}"
+    - name: clientId
+      value: "{appID}"
+    - name: authType
+      value: "none"
 scopes:
   - intakeservice
   - approvalservice
