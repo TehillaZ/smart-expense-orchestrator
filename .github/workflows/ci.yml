@@ -100,9 +100,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Provision local Dapr secrets file
+      - name: Provision local secrets files
         run: |
           cp infra/dapr/components/secrets.example.json infra/dapr/components/secrets.json
+          echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" >> infra/.env
 
       - name: Validate compose file
         run: docker compose -f infra/docker-compose.yml config
@@ -120,9 +121,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Provision local Dapr secrets file
+      - name: Provision local secrets files
         run: |
           cp infra/dapr/components/secrets.example.json infra/dapr/components/secrets.json
+          echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" >> infra/.env
 
       - name: Start stack
         run: docker compose -f infra/docker-compose.yml up --build -d
