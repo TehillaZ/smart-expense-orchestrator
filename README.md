@@ -9,7 +9,7 @@ Microservice-based invoice and expense approval system built with .NET 9, Dapr, 
 ![React](https://img.shields.io/badge/REACT-VITE%20%2B%20TYPESCRIPT-61DAFB?style=flat-square&logo=react&logoColor=white&labelColor=24292f)
 ![Dapr](https://img.shields.io/badge/DAPR-PUB%2FSUB%20%2B%20STATE-00BFA5?style=flat-square&logo=dapr&logoColor=white&labelColor=24292f)
 ![Docker](https://img.shields.io/badge/DOCKER-COMPOSE-2496ED?style=flat-square&logo=docker&logoColor=white&labelColor=24292f)
-![Redis](https://img.shields.io/badge/REDIS-STATE-DC382D?style=flat-square&logo=redis&logoColor=white&labelColor=24292f) ![Kafka](https://img.shields.io/badge/KAFKA-PUB%2FSUB-231F20?style=flat-square&logo=apachekafka&logoColor=white&labelColor=24292f)
+![PostgreSQL](https://img.shields.io/badge/POSTGRESQL-STATE-4169E1?style=flat-square&logo=postgresql&logoColor=white&labelColor=24292f) ![Kafka](https://img.shields.io/badge/KAFKA-PUB%2FSUB-231F20?style=flat-square&logo=apachekafka&logoColor=white&labelColor=24292f)
 ![YARP](https://img.shields.io/badge/YARP-API%20GATEWAY-512BD4?style=flat-square&logo=dotnet&logoColor=white&labelColor=24292f)
 ![JWT](https://img.shields.io/badge/JWT-AUTHN%20%2F%20AUTHZ-F7DF1E?style=flat-square&logo=jsonwebtokens&logoColor=black&labelColor=24292f)
 ![Groq](https://img.shields.io/badge/GROQ-LLM%20INFERENCE-F55036?style=flat-square&labelColor=24292f)
@@ -25,7 +25,7 @@ Microservice-based invoice and expense approval system built with .NET 9, Dapr, 
 | Integration | Dapr service invocation, pub/sub (`order-pubsub`), state (`approval-state`), secrets |
 | Gateway | YARP reverse proxy with rate limiting + JWT roles |
 | Frontend | React + Vite + TypeScript + Tailwind CSS |
-| Infrastructure | Docker Compose, Redis (state via Dapr), Kafka (pub/sub via Dapr) |
+| Infrastructure | Docker Compose, PostgreSQL (state via Dapr), Kafka (pub/sub via Dapr) |
 | AI | Swappable `IInvoiceAiProvider` — Stub (CI default), Groq, Gemini, OpenRouter |
 | Observability | Structured JSON logs, correlation id, OpenTelemetry → Jaeger |
 
@@ -51,7 +51,7 @@ UI → API Gateway (auth, rate limit, routing) → Intake Service
                                               Approval Service → Payment Service → Notification Service
 ```
 
-**Note:** Runtime state is Redis-backed and messaging is Kafka-backed, both through Dapr (no separate SQL database). The API Gateway is the edge entry point (YARP); the four domain services each run with a Dapr sidecar.
+**Note:** Runtime state is stored in PostgreSQL and messaging runs on Kafka, both through Dapr, so the services contain no database-specific code. The API Gateway is the edge entry point (YARP); the four domain services each run with a Dapr sidecar.
 
 ## Prerequisites
 
@@ -71,11 +71,15 @@ UI → API Gateway (auth, rate limit, routing) → Intake Service
 
    `secrets.json` is gitignored. Dapr needs this file at startup even when using the Stub LLM (placeholder values are fine).
 
+   Then set `POSTGRES_PASSWORD` in `infra/.env` to any value. Compose stops with an error if it is empty.
+
 2. Start the full stack:
 
    ```powershell
    docker compose -f infra/docker-compose.yml up --build -d
    ```
+
+   Data stays in a Docker volume after `docker compose down`. Use `docker compose -f infra/docker-compose.yml down -v` to start clean, for example before running the journey script again.
 
 3. Open the stack:
 

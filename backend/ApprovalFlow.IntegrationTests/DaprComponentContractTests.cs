@@ -8,12 +8,14 @@ public class DaprComponentContractTests
     private static readonly string ComponentsDirectory = ResolveComponentsDirectory();
 
     [Fact]
-    public void ApprovalStateComponent_UsesSharedRedisStoreNameAndScopes()
+    public void ApprovalStateComponent_UsesSharedPostgresStoreNameAndScopes()
     {
         var yaml = File.ReadAllText(Path.Combine(ComponentsDirectory, "approval-state.yaml"));
 
         Assert.Contains("name: approval-state", yaml, StringComparison.Ordinal);
-        Assert.Contains("type: state.redis", yaml, StringComparison.Ordinal);
+        Assert.Contains("type: state.postgresql", yaml, StringComparison.Ordinal);
+        Assert.Contains("envRef: APPROVAL_STATE_CONNECTION_STRING", yaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("password=", yaml, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("keyPrefix", yaml, StringComparison.Ordinal);
         Assert.Contains("submission", yaml, StringComparison.Ordinal);
         Assert.Contains("intakeservice", yaml, StringComparison.Ordinal);

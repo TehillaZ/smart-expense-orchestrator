@@ -22,7 +22,8 @@ trick Docker Compose needed. Dapr injects a sidecar into any pod annotated
 ```powershell
 # 1. Secrets — copy the template and fill in real values first
 cp infra/k8s/02-secret.example.yaml infra/k8s/02-secret.yaml
-# edit infra/k8s/02-secret.yaml — Jwt signing key, and the LLM provider keys in the
+# edit infra/k8s/02-secret.yaml — Jwt signing key, the PostgreSQL password (in both
+# keys of approvalflow-postgres), and the LLM provider keys in the
 # embedded secrets.json block (Stub needs no real key at all)
 
 # 2. Apply everything
@@ -30,7 +31,7 @@ kubectl apply -f infra/k8s/00-namespace.yaml
 kubectl apply -f infra/k8s/01-configmap.yaml
 kubectl apply -f infra/k8s/02-secret.yaml
 kubectl apply -f infra/k8s/03-dapr-components.yaml
-kubectl apply -f infra/k8s/10-redis.yaml
+kubectl apply -f infra/k8s/10-postgres.yaml
 kubectl apply -f infra/k8s/11-kafka.yaml
 kubectl apply -f infra/k8s/20-intakeservice.yaml
 kubectl apply -f infra/k8s/21-approvalservice.yaml
@@ -44,7 +45,7 @@ kubectl get pods -n approvalflow -w
 ```
 
 Each app pod should show `2/2` containers ready — your service plus its Dapr sidecar,
-injected automatically. `apigateway`, `redis` and `kafka` show `1/1` (no sidecar).
+injected automatically. `apigateway`, `postgres` and `kafka` show `1/1` (no sidecar).
 
 ## Access it
 

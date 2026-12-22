@@ -1,3 +1,7 @@
+# Read by the Dapr sidecars through envRef in dapr/components/approval-state.yaml.
+x-state-db-env: &state-db-env
+  APPROVAL_STATE_CONNECTION_STRING: "host=postgres port=5432 dbname=smartexpense user=postgres password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/.env} sslmode=disable"
+
 services:
   jaeger:
     image: jaegertracing/all-in-one:1.76.0
@@ -62,13 +66,21 @@ services:
     networks:
       - approval-network
 
-  redis:
-    image: "redis:alpine"
+  # State database for the approval-state Dapr component. Same major version as the AWS RDS instance.
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: smartexpense
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/.env}
+    volumes:
+      - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d smartexpense"]
       interval: 10s
       timeout: 3s
       retries: 5
+      start_period: 20s
     networks:
       - approval-network
 
@@ -106,7 +118,7 @@ services:
       Observability__OtlpEndpoint: http://jaeger:4317
       Observability__Enabled: "true"
     depends_on:
-      redis:
+      postgres:
         condition: service_healthy
       jaeger:
         condition: service_started
@@ -130,8 +142,9 @@ services:
     ]
     volumes:
       - ./dapr/components:/components
+    environment: *state-db-env
     depends_on:
-      redis:
+      postgres:
         condition: service_healthy
       kafka:
         condition: service_healthy
@@ -158,7 +171,7 @@ services:
       LlmProvider__RetryCount: ${LlmProvider__RetryCount:-0}
       LlmProvider__RetryDelayMs: ${LlmProvider__RetryDelayMs:-0}
     depends_on:
-      redis:
+      postgres:
         condition: service_healthy
       jaeger:
         condition: service_started
@@ -182,8 +195,9 @@ services:
     ]
     volumes:
       - ./dapr/components:/components
+    environment: *state-db-env
     depends_on:
-      redis:
+      postgres:
         condition: service_healthy
       kafka:
         condition: service_healthy
@@ -202,7 +216,7 @@ services:
       Observability__OtlpEndpoint: http://jaeger:4317
       Observability__Enabled: "true"
     depends_on:
-      redis:
+      postgres:
         condition: service_healthy
       jaeger:
         condition: service_started
@@ -226,8 +240,9 @@ services:
     ]
     volumes:
       - ./dapr/components:/components
+    environment: *state-db-env
     depends_on:
-      redis:
+      postgres:
         condition: service_healthy
       kafka:
         condition: service_healthy
@@ -246,7 +261,7 @@ services:
       Observability__OtlpEndpoint: http://jaeger:4317
       Observability__Enabled: "true"
     depends_on:
-      redis:
+      postgres:
         condition: service_healthy
       jaeger:
         condition: service_started
@@ -270,8 +285,9 @@ services:
     ]
     volumes:
       - ./dapr/components:/components
+    environment: *state-db-env
     depends_on:
-      redis:
+      postgres:
         condition: service_healthy
       kafka:
         condition: service_healthy
@@ -303,3 +319,6 @@ services:
 networks:
   approval-network:
     driver: bridge
+
+volumes:
+  postgres-data:

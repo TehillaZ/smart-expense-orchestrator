@@ -3,13 +3,12 @@ kind: Component
 metadata:
   name: approval-state
 spec:
-  type: state.redis
-  version: v1
+  type: state.postgresql
+  version: v2
   metadata:
-    - name: redisHost
-      value: redis:6379
-    - name: enableTLS
-      value: "false"
+    # Environment variable on the sidecar, so no password is stored in this file.
+    - name: connectionString
+      envRef: APPROVAL_STATE_CONNECTION_STRING
     - name: actorStateStore
       value: "false"
     # Shared prefix so Intake and Approval read/write the same submission keys.
