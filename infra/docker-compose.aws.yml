@@ -1,0 +1,94 @@
+# Server settings, added on top of docker-compose.yml:
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.aws.yml up -d
+# Uses the images published by the CD workflow, and only the frontend (port 80) is public.
+
+x-state-db-env: &state-db-env
+  # Set APPROVAL_STATE_CONNECTION_STRING in infra/.env to use AWS RDS instead of the container.
+  APPROVAL_STATE_CONNECTION_STRING: "${APPROVAL_STATE_CONNECTION_STRING:-host=postgres port=5432 dbname=smartexpense user=postgres password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/.env} sslmode=disable}"
+
+# Keep container logs from filling the disk.
+x-server-defaults: &server-defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  frontend:
+    <<: *server-defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/tehillaz/smart-expense-orchestrator}/frontend:${IMAGE_TAG:-latest}
+    build: !reset null
+    ports: !override
+      - "80:80"
+
+  apigateway:
+    <<: *server-defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/tehillaz/smart-expense-orchestrator}/apigateway:${IMAGE_TAG:-latest}
+    build: !reset null
+    ports: !reset []
+    environment:
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in infra/.env}
+
+  intakeservice:
+    <<: *server-defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/tehillaz/smart-expense-orchestrator}/intakeservice:${IMAGE_TAG:-latest}
+    build: !reset null
+    ports: !reset []
+
+  intakeservice-dapr:
+    <<: *server-defaults
+    environment: *state-db-env
+
+  approvalservice:
+    <<: *server-defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/tehillaz/smart-expense-orchestrator}/approvalservice:${IMAGE_TAG:-latest}
+    build: !reset null
+    ports: !reset []
+
+  approvalservice-dapr:
+    <<: *server-defaults
+    environment: *state-db-env
+
+  paymentservice:
+    <<: *server-defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/tehillaz/smart-expense-orchestrator}/paymentservice:${IMAGE_TAG:-latest}
+    build: !reset null
+    ports: !reset []
+
+  paymentservice-dapr:
+    <<: *server-defaults
+    environment: *state-db-env
+
+  notificationservice:
+    <<: *server-defaults
+    image: ${IMAGE_REGISTRY:-ghcr.io/tehillaz/smart-expense-orchestrator}/notificationservice:${IMAGE_TAG:-latest}
+    build: !reset null
+    ports: !reset []
+
+  notificationservice-dapr:
+    <<: *server-defaults
+    environment: *state-db-env
+
+  postgres:
+    <<: *server-defaults
+
+  kafka:
+    <<: *server-defaults
+    environment:
+      # Small heap, so the whole system fits on a 2 GB server.
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx256m"
+
+  # Monitoring tools listen on the server itself only. Reach them through an SSM tunnel.
+  jaeger:
+    <<: *server-defaults
+    environment:
+      MEMORY_MAX_TRACES: "5000"
+    ports: !override
+      - "127.0.0.1:16686:16686"
+
+  prometheus:
+    <<: *server-defaults
+    ports: !override
+      - "127.0.0.1:9090:9090"
