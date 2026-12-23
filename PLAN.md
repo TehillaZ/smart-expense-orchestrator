@@ -16,11 +16,11 @@ Bonus requirements are intentionally not included yet.
 - Microservices: Intake, Approval, Payment, Notification
 - Service communication: Dapr service invocation and Dapr pub/sub
 - State: Dapr state store backed by PostgreSQL for durable workflow, payment, audit, and idempotency data
-- Message broker: Redis Streams or RabbitMQ through Dapr pub/sub
+- Message broker: Kafka through Dapr pub/sub
 - Secrets: Dapr secret store, local file secret store for development
 - API Gateway: YARP reverse proxy or Ocelot, with rate limiting
 - Frontend: React + Vite
-- Database: PostgreSQL as the durable source of truth; Redis/RabbitMQ can support messaging and local infrastructure
+- Database: PostgreSQL as the durable source of truth
 - AI provider: swappable interface with a stub provider for tests and CI
 - Observability: structured JSON logs with correlation id; OpenTelemetry later as nice-to-have
 - CI: GitHub Actions
@@ -365,14 +365,14 @@ Goal:
 A single `docker compose up` should start the whole system.
 
 Technologies:
-Docker Compose, Redis or RabbitMQ, PostgreSQL if used, Dapr sidecars.
+Docker Compose, Kafka, PostgreSQL, Dapr sidecars.
 
 Risk:
 `depends_on` does not guarantee services are healthy, only started.
 
 Tests:
 - `docker compose up` starts all services.
-- Redis/message broker is reachable.
+- Kafka message broker is reachable.
 - Dapr sidecars start for every service.
 - Restarting a service does not break the whole stack.
 - Healthchecks pass.
@@ -389,7 +389,7 @@ Need to implement:
 - Dapr secrets
 
 Technologies:
-Dapr, Redis/RabbitMQ, Dapr component YAML files.
+Dapr, Kafka, PostgreSQL, Dapr component YAML files.
 
 Risk:
 The assignment requires all of these. Using normal HTTP only is not enough.
