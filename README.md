@@ -10,6 +10,7 @@ Microservice-based invoice and expense approval system built with .NET 9, Dapr, 
 ![Dapr](https://img.shields.io/badge/DAPR-PUB%2FSUB%20%2B%20STATE-00BFA5?style=flat-square&logo=dapr&logoColor=white&labelColor=24292f)
 ![Docker](https://img.shields.io/badge/DOCKER-COMPOSE-2496ED?style=flat-square&logo=docker&logoColor=white&labelColor=24292f)
 ![PostgreSQL](https://img.shields.io/badge/POSTGRESQL-STATE-4169E1?style=flat-square&logo=postgresql&logoColor=white&labelColor=24292f) ![Kafka](https://img.shields.io/badge/KAFKA-PUB%2FSUB-231F20?style=flat-square&logo=apachekafka&logoColor=white&labelColor=24292f)
+![AWS](https://img.shields.io/badge/AWS-EC2%20%2B%20VPC-FF9900?style=flat-square&labelColor=24292f)
 ![YARP](https://img.shields.io/badge/YARP-API%20GATEWAY-512BD4?style=flat-square&logo=dotnet&logoColor=white&labelColor=24292f)
 ![JWT](https://img.shields.io/badge/JWT-AUTHN%20%2F%20AUTHZ-F7DF1E?style=flat-square&logo=jsonwebtokens&logoColor=black&labelColor=24292f)
 ![Groq](https://img.shields.io/badge/GROQ-LLM%20INFERENCE-F55036?style=flat-square&labelColor=24292f)
@@ -26,6 +27,7 @@ Microservice-based invoice and expense approval system built with .NET 9, Dapr, 
 | Gateway | YARP reverse proxy with rate limiting + JWT roles |
 | Frontend | React + Vite + TypeScript + Tailwind CSS |
 | Infrastructure | Docker Compose, PostgreSQL (state via Dapr), Kafka (pub/sub via Dapr) |
+| Cloud | AWS: EC2, VPC, IAM, Systems Manager |
 | AI | Swappable `IInvoiceAiProvider` — Stub (CI default), Groq, Gemini, OpenRouter |
 | Observability | Structured JSON logs, correlation id, OpenTelemetry → Jaeger |
 
@@ -43,7 +45,20 @@ Event-driven microservices with Dapr sidecars for pub/sub, state, and secrets. T
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for service boundaries, sequence diagrams, payment saga compensation, and ADRs.
 
-![ApprovalFlow services architecture overview with Dapr](docs/images/approvalflow-architecture-overview.png)
+```mermaid
+flowchart LR
+    ui["React UI"] --> gateway["API Gateway<br/>auth, rate limit, routing"]
+    subgraph services["Services, each with a Dapr sidecar"]
+        intake["Intake"]
+        approval["Approval"]
+        payment["Payment"]
+        notification["Notification"]
+    end
+    gateway --> services
+    services <-->|"events"| kafka[("Kafka")]
+    services <-->|"state"| postgres[("PostgreSQL")]
+    approval --> ai["AI provider, swappable"]
+```
 
 ```text
 UI → API Gateway (auth, rate limit, routing) → Intake Service
@@ -52,6 +67,47 @@ UI → API Gateway (auth, rate limit, routing) → Intake Service
 ```
 
 **Note:** Runtime state is stored in PostgreSQL and messaging runs on Kafka, both through Dapr, so the services contain no database-specific code. The API Gateway is the edge entry point (YARP); the four domain services each run with a Dapr sidecar.
+
+## Deployed on AWS
+
+The whole system runs on one EC2 server in Stockholm (`eu-north-1`). The server pulls ready-made images from GitHub Container Registry, so nothing is built on it.
+
+```mermaid
+flowchart LR
+    user(["Visitor"])
+    admin(["Admin"])
+    ghcr["GitHub Container Registry"]
+
+    subgraph aws["AWS eu-north-1"]
+        ssm["SSM Session Manager"]
+        subgraph public["VPC, public subnet"]
+            subgraph ec2["EC2 t3.small, Docker Compose"]
+                web["React UI on Nginx"]
+                gateway["API Gateway"]
+                services["4 services with Dapr sidecars"]
+                kafka[("Kafka")]
+                postgres[("PostgreSQL")]
+            end
+        end
+    end
+
+    user -->|"HTTP 80, Elastic IP"| web
+    web --> gateway --> services
+    services <--> kafka
+    services <--> postgres
+    admin --> ssm -.->|"no open SSH port"| ec2
+    ghcr -.->|"images"| ec2
+```
+
+| Decision | Why |
+|----------|-----|
+| Only port 80 is open | The services, Kafka, and PostgreSQL are not reachable from the internet |
+| SSM instead of SSH | No key files to protect and no port 22 for attackers to try |
+| Elastic IP | The address stays the same after the server stops and starts |
+| Secrets generated on the server | The database password and JWT signing key never reach Git |
+| One server, not ECS or Kubernetes | Enough for a demo, at a small cost. The trade-off is that there is no failover |
+
+Deployment steps: [infra/AWS_DEPLOY.md](infra/AWS_DEPLOY.md). Kubernetes manifests are in [infra/k8s](infra/k8s/README.md).
 
 ## Prerequisites
 
