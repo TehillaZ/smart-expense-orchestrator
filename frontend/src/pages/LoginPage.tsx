@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { APP_NAME } from '../config/app'
 import { useAuth } from '../contexts/AuthContext'
 import { ApiRequestError } from '../services/apiClient'
 import { USER_ROLES, getDefaultRoute, getRoleDescription, type UserRole } from '../types/userRole'
@@ -44,7 +45,7 @@ export function LoginPage() {
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
         <div className="mb-6 text-center">
           <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-            ApprovalFlow
+            {APP_NAME}
           </p>
           <h1 className="mt-2 text-2xl font-semibold text-slate-900">Sign in</h1>
           <p className="mt-2 text-sm text-slate-500">

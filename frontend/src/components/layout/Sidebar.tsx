@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom'
+import { APP_NAME } from '../../config/app'
 import { getNavItemsForRole, type UserRole } from '../../types/userRole'
 
 type SidebarProps = {
@@ -38,7 +39,7 @@ export function Sidebar({ role, isOpen, onClose }: SidebarProps) {
       <div className="flex w-64 flex-col">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-5">
           <div className="min-w-0">
-            <p className="text-lg font-semibold tracking-tight text-slate-900">ApprovalFlow</p>
+            <p className="text-lg font-semibold tracking-tight text-slate-900">{APP_NAME}</p>
             <p className="mt-1 text-sm text-slate-500">Expense approval platform</p>
           </div>
           <button
