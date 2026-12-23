@@ -107,6 +107,24 @@ flowchart LR
 | Secrets generated on the server | The database password and JWT signing key never reach Git |
 | One server, not ECS or Kubernetes | Enough for a demo, at a small cost. The trade-off is that there is no failover |
 
+### Running on AWS
+
+The EC2 server, running and healthy:
+
+![EC2 server smart-expense-server in the running state](docs/images/aws-ec2-server.png)
+
+All 14 containers up on the server:
+
+![Status of the 14 containers on the server](docs/images/aws-containers.png)
+
+The only inbound rule, HTTP on port 80:
+
+![Security group with one inbound rule for port 80](docs/images/aws-inbound-rule.png)
+
+The network. Only the public subnet has a route to the internet gateway:
+
+![VPC resource map with one public and two private subnets](docs/images/aws-network-map.png)
+
 Deployment steps: [infra/AWS_DEPLOY.md](infra/AWS_DEPLOY.md). Kubernetes manifests are in [infra/k8s](infra/k8s/README.md).
 
 ## Prerequisites
