@@ -15,7 +15,7 @@
 - **Dapr Integration:** Service-to-service communication, state management, and pub/sub messaging must go through the Dapr SDK exclusively.
   - Pub/Sub Component Name: `order-pubsub`
   - State Store Component Name: `approval-state`
-- **Rule:** Never write direct connection code to Redis. Always use the Dapr Client.
+- **Rule:** Never write direct connection code to PostgreSQL or Kafka. Always use the Dapr Client.
 
 ## 4. Frontend Development Rules (React)
 - Use modern functional components and Hooks.

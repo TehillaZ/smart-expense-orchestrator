@@ -8,7 +8,7 @@ namespace ApprovalFlow.IntegrationTests;
 
 /// <summary>
 /// Locally runnable integration tests for state-store contracts used by Dapr-backed services.
-/// These exercise the same interfaces as production stores without requiring Redis/Dapr sidecars.
+/// These exercise the same interfaces as production stores without requiring PostgreSQL or Dapr sidecars.
 /// </summary>
 [Trait(TestLayers.TraitName, TestLayers.Integration)]
 public class StateStoreContractTests

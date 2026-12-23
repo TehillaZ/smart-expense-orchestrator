@@ -1,8 +1,8 @@
-# ApprovalFlow Architecture
+# Smart Expense Architecture
 
 ## Purpose
 
-ApprovalFlow is a microservice-based invoice and expense approval platform. The system accepts invoice or expense submissions, returns a tracking id immediately, evaluates each item against company policy, uses an AI assistant for recommendation and explanation, auto-approves safe low-risk cases, escalates risky or unclear cases to a human approver, runs approved items through a payment flow, and keeps a complete audit trail.
+Smart Expense is a microservice-based invoice and expense approval platform. The system accepts invoice or expense submissions, returns a tracking id immediately, evaluates each item against company policy, uses an AI assistant for recommendation and explanation, auto-approves safe low-risk cases, escalates risky or unclear cases to a human approver, runs approved items through a payment flow, and keeps a complete audit trail.
 
 The most important safety rule is that the AI does not have final authority to approve payments. The AI can recommend, explain, classify, and cite rules, but deterministic policy code decides whether auto-approval is allowed.
 
@@ -38,7 +38,7 @@ Responsibilities:
 - Show the tracking id returned by the system.
 - Let users check submission status.
 - Show the final decision reason.
-- Later, expose approver queue and dashboard screens if time allows.
+- Show the approver queue, policy settings, audit trail, and dashboard screens.
 
 ### API Gateway
 
@@ -50,9 +50,9 @@ Responsibilities:
 - Apply rate limiting.
 - Create or forward the correlation id.
 - Hide internal service addresses from external clients.
-- Later, validate user roles if authentication is implemented.
+- Issue demo JWTs and check the user role (Submitter, Approver, or Admin).
 
-Possible technology:
+Technology:
 
 - ASP.NET Core with YARP reverse proxy.
 
@@ -124,27 +124,30 @@ flowchart LR
 
     Gateway --> Intake[Intake Service]
     Gateway --> Approval[Approval Service]
+    Gateway --> Notification[Notification Service]
+    Payment[Payment Service]
 
     Intake --> IntakeDapr[Dapr Sidecar]
     Approval --> ApprovalDapr[Dapr Sidecar]
     Payment --> PaymentDapr[Dapr Sidecar]
     Notification --> NotificationDapr[Dapr Sidecar]
 
-    IntakeDapr --> PubSub[(Dapr Pub/Sub)]
-    PubSub --> ApprovalDapr
-    PubSub --> PaymentDapr
+    IntakeDapr --> PubSub{{Dapr Pub/Sub}}
+    ApprovalDapr <--> PubSub
+    PaymentDapr <--> PubSub
     PubSub --> NotificationDapr
 
-    IntakeDapr --> State[(Dapr State Store)]
+    IntakeDapr --> State{{Dapr State Store}}
     ApprovalDapr --> State
     PaymentDapr --> State
     NotificationDapr --> State
 
     Approval --> AI[Swappable AI Provider]
-    Approval --> Secrets[Dapr Secrets]
+    ApprovalDapr --> Secrets[Dapr Secrets]
+    NotificationDapr --> Secrets
 
-    State --> Redis[(Redis / Local State)]
-    PubSub --> Broker[(Redis Streams or RabbitMQ)]
+    State --> Postgres[(PostgreSQL)]
+    PubSub --> Broker[(Kafka)]
 ```
 
 ## Submit-To-Decision Sequence
@@ -255,29 +258,28 @@ Dapr is required by the assignment and is used in four ways.
 
 Used when one service needs a direct request/response call to another service.
 
-Example:
+Examples:
 
-- API Gateway invokes Intake Service.
-- API Gateway invokes Approval Service to read status or approve escalated items.
+- Intake Service reads the policy settings and submission status from Approval Service.
+- Intake Service reads the notification result from Notification Service.
+- Approval Service and Payment Service send dashboard metrics to Intake Service.
+
+The API Gateway does not use Dapr. It routes to the services over HTTP with YARP.
 
 ### Pub/Sub
 
-Used for asynchronous workflow events.
+Used for asynchronous workflow events. The broker is Kafka, through the `order-pubsub` component.
 
-Planned topics:
+Topics:
 
 - `submission.received`
-- `approval.auto_approved`
-- `approval.escalated`
-- `approval.human_decided`
 - `payment.requested`
 - `payment.completed`
 - `payment.failed`
-- `notification.sent`
 
 ### State Store
 
-Used for durable workflow state.
+Used for durable workflow state. The store is PostgreSQL, through the `approval-state` component.
 
 State examples:
 
@@ -293,9 +295,10 @@ Used for local secrets and provider keys.
 
 Secret examples:
 
-- AI provider API key
-- JWT signing key if auth is implemented
-- database password if PostgreSQL is added
+- AI provider API key, and the key of the fallback provider
+- notification sender address
+
+The JWT signing key and the PostgreSQL password are environment variables, because the gateway has no sidecar and Dapr itself needs the database password at startup.
 
 ## Idempotency Strategy
 
@@ -380,24 +383,62 @@ The audit trail should answer:
 
 ## Deployment View
 
-Local deployment should run with:
+The same images run in both environments. Only the Compose files differ.
+
+### Local
 
 ```bash
-docker compose up
+docker compose -f infra/docker-compose.yml up --build -d
 ```
 
-The local stack should include:
+The stack includes:
 
-- frontend UI
+- frontend UI (Nginx)
 - API Gateway
-- backend services
-- Dapr sidecars
-- message broker
-- state store
-- secrets store
-- supporting infrastructure
+- four backend services, each with a Dapr sidecar
+- Kafka (message broker)
+- PostgreSQL (state store), with a Docker volume that keeps the data between restarts
+- a local file for Dapr secrets
+- Jaeger (traces) and Prometheus (metrics)
 
-Each service should expose a health endpoint for local checks and Docker Compose readiness.
+Each service exposes a health endpoint for local checks and Docker Compose readiness.
+
+### AWS
+
+`infra/docker-compose.aws.yml` is added on top of the local file and changes only what a server needs: ready-made images from GitHub Container Registry, one public port, and automatic restarts.
+
+```mermaid
+flowchart LR
+    user(["Visitor"])
+    admin(["Admin"])
+    ghcr["GitHub Container Registry"]
+
+    subgraph aws["AWS eu-north-1"]
+        ssm["SSM Session Manager"]
+        subgraph public["VPC, public subnet"]
+            subgraph ec2["EC2 t3.small, Docker Compose"]
+                web["React UI on Nginx"]
+                gateway["API Gateway"]
+                services["4 services with Dapr sidecars"]
+                kafka[("Kafka")]
+                postgres[("PostgreSQL")]
+            end
+        end
+    end
+
+    user -->|"HTTP 80, Elastic IP"| web
+    web --> gateway --> services
+    services <--> kafka
+    services <--> postgres
+    admin --> ssm -.->|"no open SSH port"| ec2
+    ghcr -.->|"images"| ec2
+```
+
+- The security group allows only port 80 in. The gateway, services, Kafka, and PostgreSQL are not reachable from the internet.
+- Traffic is HTTP for now. HTTPS is planned through CloudFront.
+- There is one server, so there is no failover.
+
+The steps are in [infra/AWS_DEPLOY.md](infra/AWS_DEPLOY.md). Kubernetes manifests are in [infra/k8s](infra/k8s/README.md).
 
 ## Required Verification Journeys
 
@@ -459,34 +500,36 @@ This threshold is useful because it still allows the simple, low-risk cases to m
 
 ### Main Data Store Choice
 
-- Will workflow state live only in Redis through Dapr state, or will you add PostgreSQL for durable business data?
-- Why is this enough for local assignment/demo use?
+- Where does the workflow state live?
+- Why is this enough for a demo?
 - What would you change for production?
 
 Your answer:
 
 ```text
-For the local assignment, workflow state lives in Redis through the Dapr state store component named approval-state.
+The workflow state lives in PostgreSQL through the Dapr state store component named approval-state. The first version used Redis, see ADR-007.
 
-Business data such as invoices, budgets, and vendors is loaded from mock JSON files because the assignment is designed to run completely locally without requiring a database. This keeps the setup simple, reproducible, and easy to run with Docker Compose.
+PostgreSQL stores the submission status, approval pause/resume state, idempotency records, processed event IDs, and payment saga state.
 
-Redis stores the workflow state, including submission status, approval pause/resume state, idempotency records, processed event IDs, and payment saga state.
+Sample invoices, budgets, and vendors are in a JSON file that is used as reference data. The services do not read it at runtime. This keeps the setup simple, reproducible, and easy to run with Docker Compose.
 
-For a production system, I would replace the mock JSON files with a persistent database and keep Redis only for workflow state or caching, depending on the system's requirements.
+For a production system, I would keep budgets and vendors in database tables, and run PostgreSQL as a managed service such as AWS RDS, with automatic backups and a standby copy.
 ```
 
 ### Message Broker Choice
 
-- Will Dapr pub/sub use Redis Streams, RabbitMQ, or another local broker?
+- Which broker does Dapr pub/sub use?
 - Why did you choose it?
 - What reliability limitation should you mention?
 
 Your answer:
 
 ```text
+Dapr pub/sub uses Kafka. The first version used Redis Streams, see ADR-006.
 
-Redis Streams is a good fit for a local assignment because it is lightweight, easy to configure, and integrates well with the existing Redis infrastructure. However, for large-scale production systems with complex routing or advanced messaging requirements, a dedicated message broker such as RabbitMQ may provide more advanced messaging features and operational flexibility.
+I chose Kafka because it was built for event streaming: it keeps the events in a log, and each service reads them in its own consumer group.
 
+The limitation is that we run a single broker without replication, so it is a single point of failure. While it is down, the outbox saves each event in the state store and retries it a limited number of times. Events can also be delivered more than once, so every consumer checks the processed event ids before it does any work.
 ```
 
 ### AI Provider Choice
@@ -569,7 +612,7 @@ implement all of these would require additional infrastructure components and in
 ### Decision
 
 using Dapr for pub/sub, service invocation, state management, and secrets.
-Dapr acts as a standsrdized abstraction layer over underlying infrastructure components such as Redis.
+Dapr acts as a standsrdized abstraction layer over underlying infrastructure components such as PostgreSQL and Kafka.
 
 ### Consequences
 
@@ -637,3 +680,47 @@ This allows policy updates without modifying application code.
 This approach improves flexibility and makes the system easier to maintain and adapt to changing business requirements.
 However, it introduces risks related to configuration errors, such as invalid thresholds. To mitigate this, configurations must be validated at startup and during deployment.
 
+## ADR-006: Kafka As Message Broker
+
+### Context
+The first version used Redis Streams for pub/sub, because Redis was already there for the state.
+The events drive the approval and payment flow, so they need a broker that was built for event streaming.
+
+### Decision
+Replacing Redis Streams with Kafka, through the Dapr component `order-pubsub`.
+Each service reads in its own consumer group, so every service gets every event it subscribed to.
+Because the services talk only to Dapr, the switch was made in the component file and not in the business code.
+
+### Consequences
+Messages are kept in a log and can be read again, and more consumers can be added later.
+However, Kafka uses more memory than Redis, and we run a single broker without replication, which is enough for a demo but not for production.
+Events can still be delivered more than once, so the idempotency checks are still required.
+
+## ADR-007: PostgreSQL As State Store
+
+### Context
+The workflow state includes approvals that wait for a human and payment saga steps. Losing it means losing money related decisions.
+Redis keeps data in memory first, so it fits a cache better than long-term records.
+
+### Decision
+Replacing Redis with PostgreSQL, through the Dapr component `approval-state`.
+The connection string comes from an environment variable on the sidecar, so there is no password in the repository.
+
+### Consequences
+The state is saved on disk and survives a full restart of the stack. The same component can point to a managed database such as AWS RDS by changing only the connection string.
+However, Dapr saves the state as key-value records, so we do not use relational tables or joins, and reports are still calculated in the services.
+
+## ADR-008: One EC2 Server On AWS
+
+### Context
+The project needs a real deployment that can be shown, at a small cost.
+ECS, Kubernetes, a load balancer, and a managed database are more reliable, but each one adds cost and work.
+
+### Decision
+Running the whole system with Docker Compose on one EC2 `t3.small` in a public subnet.
+Only port 80 is open, access to the server is through SSM and not SSH, and an Elastic IP keeps the address fixed.
+PostgreSQL runs as a container on the same server.
+
+### Consequences
+The deployment is cheap, simple, and the same as the local one.
+However, the server is a single point of failure and updates are done by hand. For production we would move the database to RDS in a private subnet, run the services on ECS or EKS in more than one Availability Zone, and put a load balancer with HTTPS in front.
