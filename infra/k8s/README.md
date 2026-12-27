@@ -78,7 +78,7 @@ kubectl logs -n approvalflow deployment/approvalservice -c daprd   # the injecte
   (`"LlmProvider:ApiKey"`), which only the local-file store's nested-key support handles;
   Dapr's native Kubernetes secret store treats the whole query as a K8s object name,
   which can't contain colons. Solved by mounting a Secret-backed volume into the sidecar
-  via `dapr.io/volume-mounts-readonly`, so the file-based component works unchanged.
+  via `dapr.io/volume-mounts`, so the file-based component works unchanged.
 - **No `--scale` limitation.** This was the actual reason Docker Compose couldn't scale
   cleanly — Kubernetes gives every replica its own pod, and therefore its own sidecar,
   automatically. `kubectl scale deployment/approvalservice --replicas=3 -n approvalflow`

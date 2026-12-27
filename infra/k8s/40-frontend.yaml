@@ -1,6 +1,42 @@
-# frontend/nginx.conf reverse-proxies to "apigateway:8080" unchanged — Kubernetes Service
-# DNS resolves that name within the approvalflow namespace exactly like Docker Compose did,
-# so nothing in the existing nginx config needs to change for Kubernetes.
+# frontend/nginx.conf is written for Docker Compose: it asks Docker's DNS server (127.0.0.11),
+# which does not exist in Kubernetes. The ConfigMap below replaces it here. The Service address
+# of apigateway is stable, so nginx resolves the name once at startup and needs no resolver.
+# Keep the location rules in sync with frontend/nginx.conf.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-nginx
+  namespace: approvalflow
+data:
+  default.conf: |
+    server {
+        listen 80;
+        server_name _;
+        root /usr/share/nginx/html;
+        index index.html;
+
+        location = /healthz {
+            access_log off;
+            add_header Content-Type text/plain;
+            return 200 'ok';
+        }
+
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+
+        location ~ ^/(auth|submissions|approvals|policy|audit|reports|notifications|health)(/|$) {
+            proxy_pass http://apigateway:8080;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Correlation-Id $http_x_correlation_id;
+            proxy_set_header Authorization $http_authorization;
+        }
+    }
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -16,12 +52,20 @@ spec:
       labels:
         app: frontend
     spec:
+      volumes:
+        - name: nginx-config
+          configMap:
+            name: frontend-nginx
       containers:
         - name: frontend
           image: approvalflow-frontend:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
           readinessProbe:
             httpGet:
               path: /healthz

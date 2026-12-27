@@ -16,7 +16,7 @@ spec:
         dapr.io/enabled: "true"
         dapr.io/app-id: "paymentservice"
         dapr.io/app-port: "8080"
-        dapr.io/volume-mounts-readonly: "dapr-secrets:/components"
+        dapr.io/volume-mounts: "dapr-secrets:/components"
     spec:
       volumes:
         - name: dapr-secrets
